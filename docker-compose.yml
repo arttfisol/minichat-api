@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: minichat-mongodb
+    restart: unless-stopped
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    networks:
+      - minichat-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: minichat-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4040}:4040"
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4040
+      MONGO_URI: mongodb://mongodb:27017/${MONGO_DB_NAME:-minichat}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - minichat-network
+    volumes:
+      - ./logs:/app/logs
+
+volumes:
+  mongodb_data:
+    driver: local
+  mongodb_config:
+    driver: local
+
+networks:
+  minichat-network:
+    driver: bridge
